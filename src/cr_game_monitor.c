@@ -423,7 +423,14 @@ rpc_refresh_title_and_notify(void) {
   running_game_state_t prev;
   running_state_get(&prev);
   if (read_running_state(&cur) != 0) {
-    memset(&cur, 0, sizeof(cur));
+    if (prev.running && prev.pid > 0 && !(kill(prev.pid, 0) != 0 && errno == ESRCH)) {
+      cr_log("warn", "game",
+             "read_running_state failed while pid=%d (%s) is still alive — keeping running state",
+             (int)prev.pid, prev.title_id);
+      cur = prev;
+    } else {
+      memset(&cur, 0, sizeof(cur));
+    }
   }
   /* BigApp says running but the pid is dead: treat it as stopped (a crash the firmware has not cleaned up). */
   if (cur.running && cur.pid > 0 && kill(cur.pid, 0) != 0 && errno == ESRCH) {

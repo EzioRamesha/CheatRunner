@@ -2058,11 +2058,12 @@ handle_api_cheats_state(int fd, const char *query) {
                idx, (unsigned long long)off_u, (long)addr,
                (long)abs_cand2, (long)rel_cand2, on_len);
         if (read_process_memory(pid, addr, cur, on_len) != 0) {
-          /* Try the other candidate before declaring unresolved */
+          /* Never fall back to raw absolute offset for module-relative entries (issue #45:
+           * reading unmapped/execute-only eboot addresses can hard-freeze the console). */
+          int allow_alt = (af_s || eb_st == 0) ? 1 : 0;
           intptr_t alt = (addr == abs_cand2) ? rel_cand2 : abs_cand2;
-          if (t_state_verbose) cr_log("debug", "cheats.state",
-                 "read_state_retry mod=%d addr=0x%lx (primary failed)", idx, (long)alt);
-          if (on_len <= need && read_process_memory(pid, alt, cur, on_len) == 0) {
+          if (allow_alt && ADDR_IN_USER_RANGE(alt) && on_len <= need &&
+              read_process_memory(pid, alt, cur, on_len) == 0) {
             addr = alt;
           } else {
             cr_log("warn", "cheats.state",
