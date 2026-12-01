@@ -30,6 +30,7 @@
 #define CHEATRUNNER_NOTIFICATIONS_PATH "/data/cheatrunner/notifications.json"
 #define CHEATRUNNER_ACTIVITY_PATH       "/data/cheatrunner/activity.json"
 #define CHEATRUNNER_CRASH_SUSPECTS_PATH "/data/cheatrunner/crash_suspects.json"
+#define CHEATRUNNER_LEARNED_OFFSETS_PATH "/data/cheatrunner/learned_offsets.json"
 #define CHEATRUNNER_FAVORITES_PATH      "/data/cheatrunner/favorites.json"
 #define CHEATRUNNER_CHEAT_PROFILES_PATH "/data/cheatrunner/cheat_profiles.json"
 #define CHEATRUNNER_PATCH_PROFILES_PATH "/data/cheatrunner/patch_profiles.json"

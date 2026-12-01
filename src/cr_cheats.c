@@ -29,6 +29,7 @@
 #include "cr_memory.h"
 #include "cr_cheat_formats.h"
 #include "cr_cheats.h"
+#include "cr_auto_heal.h"
 #include "cr_conflict.h"
 
 #define CHEAT_SEARCH_MAX_DEPTH 6
@@ -1453,6 +1454,64 @@ apply_cheat_json_impl(const char *title_id, int mod_index, int turn_on, char *er
         rc = -1;
         snprintf(err, err_size, "entry[%d] target not readable at 0x%lx", pre_n, (long)addr);
         break;
+      }
+      /* Cross-version auto-heal & crash guard: verify live bytes before patching. */
+      if (!af && wlen > 0) {
+        int looks_on  = memcmp(cur_bytes, on_bytes, wlen) == 0;
+        int looks_off = memcmp(cur_bytes, off_bytes, wlen) == 0;
+        if (!looks_on && !looks_off) {
+          running_game_state_t gs;
+          running_state_get(&gs);
+          uint64_t learned_off = 0;
+          if (cr_learned_lookup(title_id, gs.app_version, off_u, off_bytes, wlen, &learned_off)) {
+            intptr_t laddr = (intptr_t)((uint64_t)entry_base + learned_off);
+            if (ADDR_IN_USER_RANGE(laddr) && read_process_memory(pid, laddr, cur_bytes, wlen) == 0) {
+              int l_on  = memcmp(cur_bytes, on_bytes, wlen) == 0;
+              int l_off = memcmp(cur_bytes, off_bytes, wlen) == 0;
+              if (l_on || l_off) {
+                addr = laddr;
+                looks_on = l_on;
+                looks_off = l_off;
+                cr_log("info", "cheats.heal",
+                       "learned_cache hit %s ver=%s mod=%d entry[%d] off=0x%llx",
+                       title_id, gs.app_version, mod_index, pre_n,
+                       (unsigned long long)learned_off);
+              }
+            }
+          }
+          int aob_matches = 0;
+          if (!looks_on && !looks_off && effective_on && wlen >= CR_AOB_MIN_LEN) {
+            intptr_t reloc_addr = 0;
+            if (cr_aob_relocate(pid, entry_base, off_bytes, wlen, &reloc_addr, &aob_matches) == 0 &&
+                ADDR_IN_USER_RANGE(reloc_addr) &&
+                read_process_memory(pid, reloc_addr, cur_bytes, wlen) == 0) {
+              uint64_t new_rel = (uint64_t)((uintptr_t)reloc_addr - (uintptr_t)entry_base);
+              cr_learned_record(title_id, gs.app_version, off_u, off_bytes, wlen, new_rel);
+              cr_log("info", "cheats.heal",
+                     "aob_relocate ported %s ver=%s mod=%d entry[%d] 0x%llx -> 0x%llx",
+                     title_id, gs.app_version, mod_index, pre_n,
+                     (unsigned long long)off_u, (unsigned long long)new_rel);
+              addr = reloc_addr;
+              looks_off = 1;
+            }
+          }
+          if (!looks_on && !looks_off && effective_on) {
+            int safeguards = 1;
+            pthread_mutex_lock(&g_cfg_lock);
+            safeguards = g_cfg.cheat_auto_safeguards;
+            pthread_mutex_unlock(&g_cfg_lock);
+            if (safeguards) {
+              rc = -1;
+              snprintf(err, err_size,
+                       "entry[%d] off_bytes_mismatch (wrong version/offset, aob_matches=%d) — blocked to prevent crash",
+                       pre_n, aob_matches);
+              cr_log("warn", "cheats.guard",
+                     "blocked mismatch write %s mod=%d entry[%d] addr=0x%lx aob_matches=%d",
+                     title_id, mod_index, pre_n, (long)addr, aob_matches);
+              break;
+            }
+          }
+        }
       }
       applied[pre_n].addr = addr;
       applied[pre_n].len  = wlen;

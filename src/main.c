@@ -25,6 +25,7 @@
 #include "cr_paths.h"
 #include "cr_shutdown.h"
 #include "cr_cheats.h"
+#include "cr_auto_heal.h"
 #include "cr_cheat_profiles.h"
 #include "cr_patch_profiles.h"
 #include "cr_favorites.h"
@@ -204,6 +205,7 @@ main(void) {
   notifications_load();
   activity_load();
   crash_suspects_load();
+  cr_learned_load();
   favorites_load();
   cheat_profiles_load();
   patch_profiles_load();
