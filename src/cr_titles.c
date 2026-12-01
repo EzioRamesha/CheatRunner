@@ -36,8 +36,10 @@ is_valid_title_id(const char *title_id) {
   if (!title_id || strlen(title_id) != 9) {
     return 0;
   }
-  if (!cr_title_has_supported_prefix(title_id)) {
-    return 0;
+  for (size_t i = 0; i < 4; i++) {
+    if (!isupper((unsigned char)title_id[i])) {
+      return 0;
+    }
   }
   for (size_t i = 4; i < 9; i++) {
     if (!isalnum((unsigned char)title_id[i])) {
@@ -49,10 +51,22 @@ is_valid_title_id(const char *title_id) {
 
 int
 is_game_title_id(const char *title_id) {
-  if (!title_id || strlen(title_id) != 9) {
+  if (!is_valid_title_id(title_id)) {
     return 0;
   }
-  return strncmp(title_id, "PPSA", 4) == 0 || strncmp(title_id, "CUSA", 4) == 0;
+  if (strncmp(title_id, "NPXS", 4) == 0) {
+    return 0;
+  }
+  if (cr_title_has_supported_prefix(title_id)) {
+    return 1;
+  }
+  /* Support non-PPSA/CUSA 9-char Title IDs (issue #51, e.g. PCJS/PLJM/homebrew). */
+  for (size_t i = 4; i < 9; i++) {
+    if (!isdigit((unsigned char)title_id[i])) {
+      return 0;
+    }
+  }
+  return 1;
 }
 
 int

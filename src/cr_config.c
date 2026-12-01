@@ -344,8 +344,9 @@ config_load(void) {
     g_cfg.games_cache_ttl_ms = 30000;
   }
   g_cfg.appdb_debug_names = g_cfg.appdb_debug_names ? 1 : 0;
-  if (!strcmp(g_cfg.hotkey_button_a, g_cfg.hotkey_button_b)) {
-    cr_log("warn", "config", "hotkey_button_a and hotkey_button_b are the same, resetting to defaults");
+  if (cr_hotkey_button_value(g_cfg.hotkey_button_a) == 0 &&
+      cr_hotkey_button_value(g_cfg.hotkey_button_b) == 0) {
+    cr_log("warn", "config", "both hotkey buttons are invalid, resetting to defaults");
     snprintf(g_cfg.hotkey_button_a, sizeof(g_cfg.hotkey_button_a), "%s", "L2");
     snprintf(g_cfg.hotkey_button_b, sizeof(g_cfg.hotkey_button_b), "%s", "R3");
   }

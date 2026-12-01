@@ -37,6 +37,7 @@
 #include "cr_cheat_formats.h"
 #include "cr_version.h"
 #include "cr_cheats.h"
+#include "cr_auto_heal.h"
 #include "cr_cheat_profiles.h"
 #include "cr_patch_profiles.h"
 #include "cr_patch_parser.h"
@@ -2089,6 +2090,19 @@ handle_api_cheats_state(int fd, const char *query) {
             addr = mc_scanned;
             is_on = memcmp(cur, on_b, on_len) == 0;
             is_off = off_reliable && (memcmp(cur, (exp_len > 0 ? exp_b : off_b), on_len) == 0);
+          }
+        }
+        /* Also check learned cross-version offset cache from cr_auto_heal. */
+        if (!is_on && !is_off && !af_s && off_len > 0) {
+          uint64_t learned_off = 0;
+          if (cr_learned_lookup(title_id, st.app_version, off_u, off_b, off_len, &learned_off)) {
+            intptr_t laddr = (intptr_t)((uint64_t)eb_st + learned_off);
+            if (ADDR_IN_USER_RANGE(laddr) &&
+                read_process_memory(pid, laddr, cur, on_len) == 0) {
+              addr = laddr;
+              is_on = memcmp(cur, on_b, on_len) == 0;
+              is_off = off_reliable && (memcmp(cur, (exp_len > 0 ? exp_b : off_b), on_len) == 0);
+            }
           }
         }
         /* Another mod owns this address (cave/JMP redirect): report OFF, not a mismatch. */
